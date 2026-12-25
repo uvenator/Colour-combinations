@@ -1,0 +1,30 @@
+name: Build app
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack the project
+        run: |
+          if [ -f ColourCombinations.zip ]; then unzip -oq ColourCombinations.zip; fi
+          if [ -d ColourCombinations ]; then echo "DIR=ColourCombinations" >> "$GITHUB_ENV"; else echo "DIR=." >> "$GITHUB_ENV"; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build
+        run: cd "$DIR" && gradle --no-daemon assembleRelease
+      - name: Publish the APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "$DIR/app/build/outputs/apk/release/app-release.apk" ColourCombinations.apk
+          gh release create "v${{ github.run_number }}" ColourCombinations.apk --target "$GITHUB_SHA" --title "Colour Combinations ${{ github.run_number }}" --notes "Open ColourCombinations.apk on your phone to install."
